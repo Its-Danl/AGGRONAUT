@@ -1,56 +1,123 @@
 using System;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-
+[RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
-    public float speed;
-    public float groundDist;
-    public float characterHeight = 3f;
+    [Header("Input")]
+    private float moveInput;
+    private float turnInput;
+    private float jumpInput;
 
+    [Header("Vars")]
+    private bool isFlipped = false;
+    private bool canJump = false;
+    private Vector3 playerVelocity;
+
+    [Header("Refs")]
+    private CharacterController ctrl;
+
+    [Header("Movement Settings")]
+    public float moveSpeed = 1f;
+    public float gravity = -10f;
+    public float jumpHeight = 1f;
+    public float jumpPower = 1f;
+
+    [Header("AnimationSprites")]
+    public SpriteRenderer sr_Idle;
+    public SpriteRenderer sr_Run;
+    public SpriteRenderer sr_Jump;
+    public SpriteRenderer sr_Fall;
+    public SpriteRenderer sr_Attack;
+
+
+    [Header("Constants")]
     public LayerMask terrainLayer;
 
-    public Rigidbody rb;
-    public SpriteRenderer sr;
-
-
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    private void Start()
     {
-        rb = gameObject.GetComponent<Rigidbody>();
+        ctrl = GetComponent<CharacterController>();
+    }
+    private void Update()
+    {
+        InputManagement();
+        GroundMovement();
+        FlipSprite();
+        CheckIsGrounded();
     }
 
-    // Update is called once per frame
-    void Update()
+    // Movement logic
+    private void GroundMovement()
     {
-
-        //// Snapping to ground, no jumping yet will remove later
-        //RaycastHit hit;
-        //Vector3 castPos = transform.position;
-        //castPos.y += characterHeight;
-        //if (Physics.Raycast(castPos, -transform.up, out hit, Mathf.Infinity, terrainLayer))
-        //{
-        //    if (hit.collider != null)
-        //    {
-        //        Vector3 movePos = transform.position;
-        //        movePos.y = hit.point.y + groundDist;
-        //        transform.position = movePos;
-        //    }
-        //}
-
-        float x = Input.GetAxis("Horizontal");
-        float y = Input.GetAxis("Vertical");
-        Vector3 moveDir = new Vector3(x,0,y);
-        rb.linearVelocity.Set(moveDir.x * speed, moveDir.y * speed, moveDir.z * speed); 
-
-        if (x != 0 && x < 0)
+        RequestJump();
+        Vector3 move = new Vector3(turnInput, 0, moveInput);
+        playerVelocity.y += gravity * Time.deltaTime; // Gravity
+        ctrl.Move((move * moveSpeed + Vector3.up * playerVelocity.y) * Time.deltaTime); // Apply move with gravity
+    }
+    private void RequestJump()
+    {
+        if (jumpInput > 0 && canJump)
         {
-            sr.flipX = true;
-        }
-        else if (x != 0 && x > 0)
-        {  
-            sr.flipX = false;
+            Jump();
         }
     }
+
+    private void Jump()
+    {
+        canJump = false;
+        playerVelocity.y = Mathf.Sqrt(jumpHeight * -jumpPower * gravity);
+    }
+
+    private bool CheckIsGrounded()
+    { 
+        if (ctrl.isGrounded) 
+        {
+            playerVelocity.y = 0f; // Prevents fast falling when walking off edges
+            canJump = true; // Reset jumps
+        }
+        return ctrl.isGrounded; 
+    }
+    // Sprite Visuals
+    private void FlipSprite()
+    {
+        // Turn sprite
+        if (turnInput != 0 && turnInput < 0)
+        {
+            if (!isFlipped)
+            {
+                transform.Rotate(0f, 180f, 0f);
+                isFlipped = true;
+            }
+        }
+        else if (turnInput != 0 && turnInput > 0)
+        {
+            if (isFlipped)
+            {
+                transform.Rotate(0f, 180f, 0f);
+                isFlipped = false;
+            }
+        }
+    }
+
+    private void EnableAnimation(string animation)
+    {
+        Transform childTrans = transform.Find(animation);
+        if (childTrans != null)
+        {
+            GameObject child = childTrans.gameObject;
+        }
+
+    }
+
+    // Input logic
+    private void InputManagement()
+    {
+        moveInput = Input.GetAxis("Vertical");
+        turnInput = Input.GetAxis("Horizontal");
+        jumpInput = Input.GetAxis("Jump");
+    }
+
+
 }
